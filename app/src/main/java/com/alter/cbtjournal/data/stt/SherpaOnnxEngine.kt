@@ -22,7 +22,7 @@ class SherpaOnnxEngine @Inject constructor(
     private val _finalResult = MutableStateFlow("")
     val finalResult: StateFlow<String> = _finalResult.asStateFlow()
 
-    val modelDir: File get() = File(context.filesDir, "stt-model")
+    val modelDir: File get() = File(context.getExternalFilesDir(null), "stt-model")
 
     fun isModelDownloaded(): Boolean =
         modelDir.exists() && modelDir.listFiles()?.any { !it.name.endsWith(".part") } == true

@@ -1,6 +1,9 @@
 package com.alter.cbtjournal.presentation.settings
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,11 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,23 +87,29 @@ fun SettingsScreen(
             OutlinedButton(
                 onClick = {
                     try {
-                        val dir = File(state.modelsPath)
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.fileprovider",
-                            dir
+                        val relativePath = "Android/data/${context.packageName}/files"
+                        val treeUri = DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:$relativePath"
                         )
                         val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "resource/folder")
+                            setDataAndType(treeUri, "vnd.android.document/directory")
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        val chooser = Intent.createChooser(intent, "Открыть папку с моделями")
-                        context.startActivity(chooser)
-                    } catch (e: Exception) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Не удалось открыть папку: ${state.modelsPath}"
-                            )
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        try {
+                            val externalDir = context.getExternalFilesDir(null)
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                data = Uri.parse("file://${externalDir?.absolutePath}")
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Открыть папку"))
+                        } catch (_: Exception) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    "Путь: ${state.modelsPath}"
+                                )
+                            }
                         }
                     }
                 },

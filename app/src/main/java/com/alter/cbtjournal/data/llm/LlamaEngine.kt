@@ -21,7 +21,7 @@ class LlamaEngine @Inject constructor(
     private val _progress = MutableStateFlow("")
     val progress: StateFlow<String> = _progress.asStateFlow()
 
-    val modelDir: File get() = File(context.filesDir, "llm-model")
+    val modelDir: File get() = File(context.getExternalFilesDir(null), "llm-model")
 
     fun isModelDownloaded(): Boolean =
         modelDir.exists() && modelDir.listFiles()?.any { it.extension == "gguf" && !it.name.endsWith(".part") } == true
