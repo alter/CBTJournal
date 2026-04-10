@@ -1,0 +1,12 @@
+services:
+  builder:
+    build: .
+    volumes:
+      - .:/project
+      - gradle-cache:/home/builder/.gradle
+    working_dir: /project
+    entrypoint: ["./gradlew"]
+    command: ["assembleDebug"]
+
+volumes:
+  gradle-cache:
