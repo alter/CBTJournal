@@ -12,7 +12,8 @@ import javax.inject.Inject
 
 data class SettingsState(
     val sttModelReady: Boolean = false,
-    val llmModelReady: Boolean = false
+    val llmModelReady: Boolean = false,
+    val modelsPath: String = ""
 )
 
 @HiltViewModel
@@ -32,7 +33,8 @@ class SettingsViewModel @Inject constructor(
         _state.update {
             SettingsState(
                 sttModelReady = sttEngine.isModelDownloaded(),
-                llmModelReady = llmEngine.isModelDownloaded()
+                llmModelReady = llmEngine.isModelDownloaded(),
+                modelsPath = sttEngine.modelDir.parentFile?.absolutePath ?: ""
             )
         }
     }
