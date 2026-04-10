@@ -1,6 +1,5 @@
 package com.alter.cbtjournal.presentation.setup
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alter.cbtjournal.data.llm.LlamaEngine
@@ -23,6 +22,8 @@ data class ModelSetupState(
     val llmModelReady: Boolean = false,
     val sttDownloadProgress: Float = 0f,
     val llmDownloadProgress: Float = 0f,
+    val sttPartialExists: Boolean = false,
+    val llmPartialExists: Boolean = false,
     val isDownloading: Boolean = false,
     val error: String? = null
 )
@@ -44,22 +45,27 @@ class ModelSetupViewModel @Inject constructor(
         _state.update {
             it.copy(
                 sttModelReady = sttEngine.isModelDownloaded(),
-                llmModelReady = llmEngine.isModelDownloaded()
+                llmModelReady = llmEngine.isModelDownloaded(),
+                sttPartialExists = hasPartialFile(sttEngine.modelDir),
+                llmPartialExists = hasPartialFile(llmEngine.modelDir)
             )
         }
     }
+
+    private fun hasPartialFile(dir: File): Boolean =
+        dir.exists() && dir.listFiles()?.any { it.name.endsWith(".part") } == true
 
     fun downloadSttModel(url: String) {
         viewModelScope.launch {
             _state.update { it.copy(isDownloading = true, error = null) }
             try {
-                downloadFile(url, sttEngine.modelDir, "stt") { progress ->
+                downloadFile(url, sttEngine.modelDir) { progress ->
                     _state.update { it.copy(sttDownloadProgress = progress) }
                 }
-                _state.update { it.copy(sttModelReady = true, isDownloading = false) }
+                _state.update { it.copy(sttModelReady = true, sttPartialExists = false, isDownloading = false) }
                 sttEngine.init()
             } catch (e: Exception) {
-                _state.update { it.copy(isDownloading = false, error = e.message) }
+                _state.update { it.copy(isDownloading = false, sttPartialExists = hasPartialFile(sttEngine.modelDir), error = e.message) }
             }
         }
     }
@@ -68,27 +74,39 @@ class ModelSetupViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(isDownloading = true, error = null) }
             try {
-                downloadFile(url, llmEngine.modelDir, "llm") { progress ->
+                downloadFile(url, llmEngine.modelDir) { progress ->
                     _state.update { it.copy(llmDownloadProgress = progress) }
                 }
-                _state.update { it.copy(llmModelReady = true, isDownloading = false) }
+                _state.update { it.copy(llmModelReady = true, llmPartialExists = false, isDownloading = false) }
                 llmEngine.init()
             } catch (e: Exception) {
-                _state.update { it.copy(isDownloading = false, error = e.message) }
+                _state.update { it.copy(isDownloading = false, llmPartialExists = hasPartialFile(llmEngine.modelDir), error = e.message) }
             }
         }
+    }
+
+    fun deleteSttModel() {
+        sttEngine.release()
+        sttEngine.modelDir.deleteRecursively()
+        _state.update { it.copy(sttModelReady = false, sttPartialExists = false, sttDownloadProgress = 0f) }
+    }
+
+    fun deleteLlmModel() {
+        llmEngine.release()
+        llmEngine.modelDir.deleteRecursively()
+        _state.update { it.copy(llmModelReady = false, llmPartialExists = false, llmDownloadProgress = 0f) }
     }
 
     private suspend fun downloadFile(
         urlStr: String,
         targetDir: File,
-        prefix: String,
         onProgress: (Float) -> Unit
     ) = withContext(Dispatchers.IO) {
         targetDir.mkdirs()
         val fileName = urlStr.substringAfterLast("/")
-        val targetFile = File(targetDir, fileName)
-        val existingSize = if (targetFile.exists()) targetFile.length() else 0L
+        val partFile = File(targetDir, "$fileName.part")
+        val finalFile = File(targetDir, fileName)
+        val existingSize = if (partFile.exists()) partFile.length() else 0L
 
         val connection = URL(urlStr).openConnection() as HttpURLConnection
         try {
@@ -120,7 +138,7 @@ class ModelSetupViewModel @Inject constructor(
             if (append && totalSize > 0) onProgress(downloaded.toFloat() / totalSize)
 
             connection.inputStream.buffered().use { input ->
-                java.io.FileOutputStream(targetFile, append).buffered().use { output ->
+                java.io.FileOutputStream(partFile, append).buffered().use { output ->
                     val buffer = ByteArray(8192)
                     var read: Int
                     while (input.read(buffer).also { read = it } != -1) {
@@ -130,6 +148,8 @@ class ModelSetupViewModel @Inject constructor(
                     }
                 }
             }
+
+            partFile.renameTo(finalFile)
             onProgress(1f)
         } finally {
             connection.disconnect()

@@ -24,7 +24,7 @@ class LlamaEngine @Inject constructor(
     val modelDir: File get() = File(context.filesDir, "llm-model")
 
     fun isModelDownloaded(): Boolean =
-        modelDir.exists() && modelDir.listFiles()?.any { it.extension == "gguf" } == true
+        modelDir.exists() && modelDir.listFiles()?.any { it.extension == "gguf" && !it.name.endsWith(".part") } == true
 
     fun getModelFile(): File? = modelDir.listFiles()?.firstOrNull { it.extension == "gguf" }
 

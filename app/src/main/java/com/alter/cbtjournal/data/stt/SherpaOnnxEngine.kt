@@ -25,7 +25,7 @@ class SherpaOnnxEngine @Inject constructor(
     val modelDir: File get() = File(context.filesDir, "stt-model")
 
     fun isModelDownloaded(): Boolean =
-        modelDir.exists() && modelDir.listFiles()?.isNotEmpty() == true
+        modelDir.exists() && modelDir.listFiles()?.any { !it.name.endsWith(".part") } == true
 
     fun init() {
         if (!isModelDownloaded()) return
