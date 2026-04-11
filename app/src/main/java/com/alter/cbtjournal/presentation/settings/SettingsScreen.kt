@@ -2,8 +2,7 @@ package com.alter.cbtjournal.presentation.settings
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
-import android.provider.DocumentsContract
+import com.alter.cbtjournal.data.llm.LlmModelConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,10 +25,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,10 +52,6 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshModelStatus()
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -79,37 +74,58 @@ fun SettingsScreen(
         ) {
             Text("Модели", style = MaterialTheme.typography.titleLarge)
 
-            ModelStatusCard("STT модель (sherpa-onnx)", state.sttModelReady, onModelSetup)
-            ModelStatusCard("LLM модель (Qwen3-4B)", state.llmModelReady, onModelSetup)
+            Text(
+                "Распознавание речи: встроенный сервис Android",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            ModelStatusCard("LLM модель (${LlmModelConfig.MODEL_NAME})", state.llmModelReady, onModelSetup)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text("Загрузка", style = MaterialTheme.typography.titleLarge)
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Только Wi-Fi", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Скачивать модели только при подключении к Wi-Fi",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = state.wifiOnlyDownload,
+                        onCheckedChange = { viewModel.setWifiOnlyDownload(it) }
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
                 onClick = {
                     try {
-                        val relativePath = "Android/data/${context.packageName}/files"
-                        val treeUri = DocumentsContract.buildDocumentUri(
-                            "com.android.externalstorage.documents",
-                            "primary:$relativePath"
-                        )
+                        val modelsDir = LlmModelConfig.modelsBaseDir
+                        modelsDir.mkdirs()
+                        val uri = Uri.parse("file://${modelsDir.absolutePath}")
                         val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(treeUri, "vnd.android.document/directory")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            data = uri
                         }
-                        context.startActivity(intent)
+                        context.startActivity(Intent.createChooser(intent, "Открыть папку"))
                     } catch (_: Exception) {
-                        try {
-                            val externalDir = context.getExternalFilesDir(null)
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("file://${externalDir?.absolutePath}")
-                            }
-                            context.startActivity(Intent.createChooser(intent, "Открыть папку"))
-                        } catch (_: Exception) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Путь: ${state.modelsPath}"
-                                )
-                            }
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Путь: ${state.modelsPath}"
+                            )
                         }
                     }
                 },

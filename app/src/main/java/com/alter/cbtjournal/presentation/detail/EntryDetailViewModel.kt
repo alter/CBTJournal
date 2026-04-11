@@ -4,9 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.alter.cbtjournal.data.llm.LlmModelStatus
+import com.alter.cbtjournal.domain.repository.JournalRepository
+import com.alter.cbtjournal.domain.repository.LlmRepository
 import com.alter.cbtjournal.domain.usecase.DeleteEntryUseCase
 import com.alter.cbtjournal.domain.usecase.GetEntryByIdUseCase
-import com.alter.cbtjournal.domain.repository.JournalRepository
+import com.alter.cbtjournal.domain.usecase.LlmResponseParser
+import com.alter.cbtjournal.domain.usecase.StructureTextWithLlmUseCase
+import com.alter.cbtjournal.domain.usecase.UpdateEntryUseCase
 import com.alter.cbtjournal.presentation.navigation.NavKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +26,11 @@ class EntryDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getEntryById: GetEntryByIdUseCase,
     private val deleteEntry: DeleteEntryUseCase,
-    private val repository: JournalRepository
+    private val repository: JournalRepository,
+    private val llmRepository: LlmRepository,
+    private val structureText: StructureTextWithLlmUseCase,
+    private val updateEntry: UpdateEntryUseCase,
+    private val llmResponseParser: LlmResponseParser
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<NavKey.EntryDetail>()
@@ -31,6 +40,11 @@ class EntryDetailViewModel @Inject constructor(
     init {
         loadEntry(route.entryId)
         loadAllIds()
+        viewModelScope.launch {
+            llmRepository.modelStatus.collect { status ->
+                _state.update { it.copy(isLlmReady = status is LlmModelStatus.Ready) }
+            }
+        }
     }
 
     fun navigateToPrevious(): Long? {
@@ -59,6 +73,26 @@ class EntryDetailViewModel @Inject constructor(
 
     fun onDeletedConsumed() {
         _state.update { it.copy(deleted = false) }
+    }
+
+    fun analyzeWithLlm() {
+        val entry = _state.value.entry ?: return
+        if (_state.value.isAnalyzing) return
+        val rawText = entry.rawDictation.ifBlank { entry.situation }
+        if (rawText.isBlank()) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(isAnalyzing = true) }
+            try {
+                val llmResponse = structureText(rawText)
+                val parseResult = llmResponseParser.parse(rawText, llmResponse, entry)
+                updateEntry(parseResult.entry)
+                val refreshed = getEntryById(entry.id)
+                _state.update { it.copy(entry = refreshed, isAnalyzing = false) }
+            } catch (_: Exception) {
+                _state.update { it.copy(isAnalyzing = false) }
+            }
+        }
     }
 
     private fun loadEntry(id: Long) {
