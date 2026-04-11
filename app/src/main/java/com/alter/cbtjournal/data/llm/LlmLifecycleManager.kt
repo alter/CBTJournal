@@ -1,5 +1,6 @@
 package com.alter.cbtjournal.data.llm
 
+import android.util.Log
 import com.alter.cbtjournal.data.download.DownloadProgress
 import com.alter.cbtjournal.data.download.ModelDownloadState
 import kotlinx.coroutines.CoroutineScope
@@ -43,9 +44,30 @@ class LlmLifecycleManager @Inject constructor(
                 engine.init()
                 _status.value = LlmModelStatus.Ready
             } catch (e: Throwable) {
-                _status.value = LlmModelStatus.Error(e.message ?: "Ошибка инициализации модели")
+                Log.e(TAG, "Failed to init engine", e)
+                val file = engine.getModelFile()
+                val diag = buildString {
+                    append(e.message ?: "Неизвестная ошибка")
+                    append("\n\nДиагностика:")
+                    append("\ndir=${LlmModelConfig.modelDir.absolutePath}")
+                    append("\ndir.exists=${LlmModelConfig.modelDir.exists()}")
+                    if (file != null) {
+                        append("\nfile=${file.name}")
+                        append("\nsize=${file.length() / 1_048_576}MB")
+                        append("\ncanRead=${file.canRead()}")
+                    } else {
+                        append("\nfile=NOT FOUND")
+                        val files = LlmModelConfig.modelDir.listFiles()
+                        append("\ncontents=${files?.map { "${it.name}(${it.length()})" } ?: "null"}")
+                    }
+                }
+                _status.value = LlmModelStatus.Error(diag)
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "LlmLifecycleManager"
     }
 
     private fun observeDownload() {

@@ -2,7 +2,6 @@ package com.alter.cbtjournal.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.alter.cbtjournal.data.llm.LlmModelConfig
 import com.alter.cbtjournal.data.llm.LlmModelStatus
 import com.alter.cbtjournal.data.settings.DownloadPreferences
 import com.alter.cbtjournal.domain.repository.LlmRepository
@@ -16,7 +15,6 @@ import javax.inject.Inject
 
 data class SettingsState(
     val llmModelReady: Boolean = false,
-    val modelsPath: String = "",
     val wifiOnlyDownload: Boolean = true
 )
 
@@ -27,7 +25,6 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsState(
-        modelsPath = LlmModelConfig.modelsBaseDir.absolutePath,
         wifiOnlyDownload = downloadPreferences.wifiOnlyDownload
     ))
     val state: StateFlow<SettingsState> = _state.asStateFlow()

@@ -1,5 +1,6 @@
 package com.alter.cbtjournal.data.llm
 
+import android.util.Log
 import de.kherud.llama.InferenceParameters
 import de.kherud.llama.LlamaModel
 import de.kherud.llama.ModelParameters
@@ -29,8 +30,10 @@ class LlamaEngine @Inject constructor() {
     fun getModelFile(): File? = LlmModelConfig.modelDir.listFiles()?.firstOrNull { it.extension == "gguf" }
 
     fun init() {
-        val modelPath = getModelFile()?.absolutePath
-            ?: throw IllegalStateException("Файл модели не найден")
+        val modelFile = getModelFile()
+        val modelPath = modelFile?.absolutePath
+            ?: throw IllegalStateException("Файл модели не найден в ${LlmModelConfig.modelDir.absolutePath}")
+        Log.i(TAG, "Loading model: path=$modelPath, exists=${modelFile.exists()}, size=${modelFile.length()}, canRead=${modelFile.canRead()}")
         synchronized(modelLock) {
             if (model != null) return
             val params = ModelParameters()
@@ -39,7 +42,12 @@ class LlamaEngine @Inject constructor() {
                 .setGpuLayers(0)
                 .setThreads(4)
             model = LlamaModel(params)
+            Log.i(TAG, "Model loaded successfully")
         }
+    }
+
+    companion object {
+        private const val TAG = "LlamaEngine"
     }
 
     suspend fun generate(systemPrompt: String, userPrompt: String): String = withContext(Dispatchers.IO) {
