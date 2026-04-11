@@ -48,7 +48,8 @@ fun AppNavigation() {
                 onEntrySaved = { id ->
                     navController.popBackStack(NavKey.Entries, inclusive = false)
                     navController.navigate(NavKey.EntryDetail(id)) { launchSingleTop = true }
-                }
+                },
+                onNavigateToSetup = { navController.navigate(NavKey.ModelSetup) { launchSingleTop = true } }
             )
         }
 

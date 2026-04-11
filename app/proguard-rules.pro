@@ -1,6 +1,3 @@
-# Keep sherpa-onnx native methods
--keep class com.k2fsa.sherpa.onnx.** { *; }
-
 # Keep llama.cpp JNI classes
 -keep class de.kherud.llama.** { *; }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -137,6 +139,9 @@ fun EntryDetailScreen(
             else -> state.entry?.let { entry ->
                 EntryDetailContent(
                     entry = entry,
+                    isLlmReady = state.isLlmReady,
+                    isAnalyzing = state.isAnalyzing,
+                    onAnalyze = { viewModel.analyzeWithLlm() },
                     modifier = Modifier.padding(padding)
                 )
             }
@@ -146,7 +151,13 @@ fun EntryDetailScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryDetailContent(entry: JournalEntry, modifier: Modifier = Modifier) {
+private fun EntryDetailContent(
+    entry: JournalEntry,
+    isLlmReady: Boolean,
+    isAnalyzing: Boolean,
+    onAnalyze: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val sdf = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")) }
 
     Column(
@@ -163,6 +174,27 @@ private fun EntryDetailContent(entry: JournalEntry, modifier: Modifier = Modifie
         )
 
         Section("Ситуация") { Text(entry.situation, style = MaterialTheme.typography.bodyLarge) }
+
+        if (entry.phase == EntryPhase.DRAFT) {
+            if (isAnalyzing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    Spacer(modifier = Modifier.padding(start = 12.dp))
+                    Text("Анализ текста...", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (isLlmReady) {
+                Button(
+                    onClick = onAnalyze,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Проанализировать с помощью ИИ")
+                }
+            }
+        }
 
         if (entry.emotions.isNotEmpty()) {
             Section("Эмоции") {

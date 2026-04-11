@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -50,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun DictationScreen(
     onBack: () -> Unit,
     onEntrySaved: (Long) -> Unit,
+    onNavigateToSetup: () -> Unit,
     viewModel: DictationViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -177,11 +180,41 @@ fun DictationScreen(
                 CircularProgressIndicator()
                 Text("Анализ текста...")
             } else if (!state.isRecording && displayText.isNotBlank()) {
-                Button(
-                    onClick = { viewModel.processAndSave() },
+                if (state.isLlmReady) {
+                    Button(
+                        onClick = { viewModel.processAndSave() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Структурировать и сохранить")
+                    }
+                } else if (state.isLlmInitializing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.padding(start = 8.dp))
+                        Text("Загрузка модели...", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    Text(
+                        "Модель анализа не загружена. Скачайте её в настройках для автоматического структурирования.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = onNavigateToSetup,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Перейти в настройки")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { viewModel.saveAsDraft() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Структурировать и сохранить")
+                    Text("Сохранить как черновик")
                 }
             }
         }

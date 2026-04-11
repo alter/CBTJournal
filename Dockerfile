@@ -21,11 +21,15 @@ RUN yes | sdkmanager --licenses > /dev/null 2>&1 && \
     sdkmanager \
     "platforms;android-35" \
     "build-tools;35.0.0" \
-    "platform-tools"
+    "platform-tools" \
+    "ndk;27.2.12479018" \
+    "cmake;3.22.1"
+
+ENV ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018
 
 RUN useradd -m -s /bin/bash builder && \
-    mkdir -p /home/builder/.gradle && \
-    chown -R builder:builder /home/builder/.gradle && \
+    mkdir -p /home/builder/.gradle /home/builder/.cmake-fetch && \
+    chown -R builder:builder /home/builder/.gradle /home/builder/.cmake-fetch && \
     chown -R builder:builder ${ANDROID_HOME}
 
 ENV GRADLE_USER_HOME=/home/builder/.gradle

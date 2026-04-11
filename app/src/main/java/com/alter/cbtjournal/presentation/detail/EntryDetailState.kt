@@ -7,7 +7,9 @@ data class EntryDetailState(
     val isLoading: Boolean = true,
     val allEntryIds: List<Long> = emptyList(),
     val currentIndex: Int = -1,
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val isLlmReady: Boolean = false,
+    val isAnalyzing: Boolean = false
 ) {
     val hasPrevious: Boolean get() = currentIndex > 0 && currentIndex <= allEntryIds.lastIndex
     val hasNext: Boolean get() = currentIndex >= 0 && currentIndex < allEntryIds.lastIndex

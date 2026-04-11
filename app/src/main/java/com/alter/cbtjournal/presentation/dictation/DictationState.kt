@@ -6,6 +6,8 @@ data class DictationState(
     val partialText: String = "",
     val finalText: String = "",
     val isModelReady: Boolean = false,
+    val isLlmReady: Boolean = false,
+    val isLlmInitializing: Boolean = false,
     val savedEntryId: Long? = null,
     val parseError: String? = null
 )
