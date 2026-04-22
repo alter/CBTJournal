@@ -4,13 +4,11 @@ services:
     volumes:
       - .:/project
       - gradle-cache:/home/builder/.gradle
-      - cmake-fetch-cache:/home/builder/.cmake-fetch
+      - android-keystore:/home/builder/.android
     working_dir: /project
-    environment:
-      - FETCHCONTENT_BASE_DIR=/home/builder/.cmake-fetch
     entrypoint: ["./gradlew"]
     command: ["assembleDebug"]
 
 volumes:
   gradle-cache:
-  cmake-fetch-cache:
+  android-keystore:

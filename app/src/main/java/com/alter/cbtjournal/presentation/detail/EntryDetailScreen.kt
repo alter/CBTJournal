@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alter.cbtjournal.presentation.common.DebugErrorDialog
 import com.alter.cbtjournal.domain.model.EntryPhase
 import com.alter.cbtjournal.domain.model.JournalEntry
 import java.text.SimpleDateFormat
@@ -76,6 +77,15 @@ fun EntryDetailScreen(
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Отмена") }
             }
+        )
+    }
+
+    state.analyzeError?.let { error ->
+        DebugErrorDialog(
+            title = "Ошибка анализа",
+            summary = error,
+            debugDump = state.analyzeDebugDump,
+            onDismiss = { viewModel.onAnalyzeErrorDismissed() }
         )
     }
 
@@ -112,10 +122,8 @@ fun EntryDetailScreen(
                         IconButton(onClick = { onEdit(entry.id) }) {
                             Icon(Icons.Default.Edit, contentDescription = "Редактировать")
                         }
-                        if (entry.phase == EntryPhase.PHASE_1_COMPLETE || entry.phase == EntryPhase.PHASE_2_IN_PROGRESS) {
-                            IconButton(onClick = { onTherapySession(entry.id) }) {
-                                Icon(Icons.Default.Psychology, contentDescription = "Сессия")
-                            }
+                        IconButton(onClick = { onTherapySession(entry.id) }) {
+                            Icon(Icons.Default.Psychology, contentDescription = "Сессия")
                         }
                         IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(Icons.Default.Delete, contentDescription = "Удалить")

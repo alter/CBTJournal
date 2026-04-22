@@ -51,6 +51,11 @@ class DictationViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            llmRepository.generationProgress.collect { progress ->
+                _state.update { it.copy(llmProgress = progress) }
+            }
+        }
     }
 
     fun toggleRecording() {
@@ -79,13 +84,18 @@ class DictationViewModel @Inject constructor(
         if (rawText.isBlank()) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isProcessing = true, parseError = null) }
+            _state.update { it.copy(isProcessing = true, parseError = null, parseDebugDump = null) }
             try {
                 val llmResponse = structureText(rawText)
                 val parseResult = llmResponseParser.parse(rawText, llmResponse)
                 val id = createEntry(parseResult.entry)
                 if (parseResult.error != null) {
-                    _state.update { it.copy(isProcessing = false, savedEntryId = id, parseError = parseResult.error) }
+                    _state.update { it.copy(
+                        isProcessing = false,
+                        savedEntryId = id,
+                        parseError = parseResult.error,
+                        parseDebugDump = parseResult.debugDump
+                    )}
                 } else {
                     _state.update { it.copy(isProcessing = false, savedEntryId = id) }
                 }
@@ -102,7 +112,8 @@ class DictationViewModel @Inject constructor(
                     it.copy(
                         isProcessing = false,
                         savedEntryId = id,
-                        parseError = "Не удалось обработать текст. Сохранено как черновик."
+                        parseError = "Не удалось обработать текст. Сохранено как черновик.",
+                        parseDebugDump = "=== EXCEPTION ===\n${e.javaClass.name}: ${e.message}\n\n=== STACK TRACE ===\n${e.stackTraceToString()}"
                     )
                 }
             }
@@ -133,7 +144,11 @@ class DictationViewModel @Inject constructor(
         _state.update { it.copy(savedEntryId = null) }
     }
 
+    fun onParseErrorDismissed() {
+        _state.update { it.copy(parseError = null, parseDebugDump = null) }
+    }
+
     override fun onCleared() {
-        sttRepository.stopRecordingSync()
+        sttRepository.release()
     }
 }

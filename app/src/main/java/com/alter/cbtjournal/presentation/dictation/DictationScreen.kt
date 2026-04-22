@@ -19,6 +19,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alter.cbtjournal.presentation.common.DebugErrorDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,17 +79,21 @@ fun DictationScreen(
         }
     }
 
-    LaunchedEffect(state.savedEntryId) {
-        state.savedEntryId?.let {
+    LaunchedEffect(state.savedEntryId, state.parseError) {
+        val id = state.savedEntryId
+        if (id != null && state.parseError == null) {
             viewModel.onSavedConsumed()
-            onEntrySaved(it)
+            onEntrySaved(id)
         }
     }
 
-    LaunchedEffect(state.parseError) {
-        state.parseError?.let { error ->
-            snackbarHostState.showSnackbar(error)
-        }
+    state.parseError?.let { error ->
+        DebugErrorDialog(
+            title = "Ошибка анализа",
+            summary = error,
+            debugDump = state.parseDebugDump,
+            onDismiss = { viewModel.onParseErrorDismissed() }
+        )
     }
 
     Scaffold(
@@ -178,7 +187,7 @@ fun DictationScreen(
 
             if (state.isProcessing) {
                 CircularProgressIndicator()
-                Text("Анализ текста...")
+                Text(state.llmProgress.ifBlank { "Анализ текста..." })
             } else if (!state.isRecording && displayText.isNotBlank()) {
                 if (state.isLlmReady) {
                     Button(

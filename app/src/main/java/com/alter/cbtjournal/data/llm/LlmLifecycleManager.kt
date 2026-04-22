@@ -32,17 +32,21 @@ class LlmLifecycleManager @Inject constructor(
 
     private fun isModelFileValid(): Boolean {
         val dir = LlmModelConfig.modelDir
-        return dir.exists() && dir.listFiles()?.any {
-            it.extension == "gguf" && !it.name.endsWith(".part") && it.length() > LlmModelConfig.MIN_VALID_FILE_SIZE
-        } == true
+        val hasPartial = dir.listFiles()?.any { it.name.endsWith(".part") } == true
+        if (hasPartial) return false
+        val f = java.io.File(dir, LlmModelConfig.MODEL_FILENAME)
+        return f.exists() && f.canRead() && f.length() > LlmModelConfig.MIN_VALID_FILE_SIZE
     }
 
     private fun initEngine() {
         _status.value = LlmModelStatus.Initializing
         scope.launch {
             try {
+                val t0 = System.currentTimeMillis()
                 engine.init()
-                _status.value = LlmModelStatus.Ready
+                val loadSec = (System.currentTimeMillis() - t0) / 1000.0
+                Log.i(TAG, "Model loaded in %.1fs".format(loadSec))
+                _status.value = LlmModelStatus.Ready(loadTimeSec = loadSec)
             } catch (e: Throwable) {
                 Log.e(TAG, "Failed to init engine", e)
                 val file = engine.getModelFile()

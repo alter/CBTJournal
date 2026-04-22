@@ -119,46 +119,64 @@ class AndroidSpeechEngine @Inject constructor(
         }
     }
 
-    fun startListening() {
-        accumulatedText.clear()
-        _partialResult.value = ""
-        _finalResult.value = ""
-        shouldListen = true
-        waitingForFinalResult = false
-        consecutiveErrors = 0
+    private fun runOnMain(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) action()
+        else mainHandler.post(action)
+    }
 
-        speechRecognizer?.destroy()
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer.setRecognitionListener(listener)
-        speechRecognizer = recognizer
-        recognizer.startListening(recognitionIntent)
+    fun startListening() {
+        runOnMain {
+            accumulatedText.clear()
+            _partialResult.value = ""
+            _finalResult.value = ""
+            shouldListen = true
+            waitingForFinalResult = false
+            consecutiveErrors = 0
+
+            try { speechRecognizer?.destroy() } catch (_: Throwable) {}
+            speechRecognizer = null
+
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            recognizer.setRecognitionListener(listener)
+            speechRecognizer = recognizer
+            recognizer.startListening(recognitionIntent)
+        }
     }
 
     fun stopListening() {
-        shouldListen = false
-        waitingForFinalResult = true
-        speechRecognizer?.stopListening()
-        mainHandler.postDelayed({
-            if (waitingForFinalResult) {
-                waitingForFinalResult = false
-                val result = accumulatedText.toString()
-                _finalResult.value = result
-                _partialResult.value = result
-            }
-        }, 2000)
+        runOnMain {
+            shouldListen = false
+            waitingForFinalResult = true
+            try { speechRecognizer?.stopListening() } catch (_: Throwable) {}
+            mainHandler.postDelayed({
+                if (waitingForFinalResult) {
+                    waitingForFinalResult = false
+                    val result = accumulatedText.toString()
+                    _finalResult.value = result
+                    _partialResult.value = result
+                }
+            }, 2000)
+        }
     }
 
     fun cancel() {
-        shouldListen = false
-        waitingForFinalResult = false
-        speechRecognizer?.cancel()
+        runOnMain {
+            shouldListen = false
+            waitingForFinalResult = false
+            try { speechRecognizer?.cancel() } catch (_: Throwable) {}
+        }
     }
 
     fun release() {
-        shouldListen = false
-        waitingForFinalResult = false
-        mainHandler.removeCallbacksAndMessages(null)
-        speechRecognizer?.destroy()
-        speechRecognizer = null
+        runOnMain {
+            shouldListen = false
+            waitingForFinalResult = false
+            mainHandler.removeCallbacksAndMessages(null)
+            try { speechRecognizer?.destroy() } catch (_: Throwable) {}
+            speechRecognizer = null
+            accumulatedText.clear()
+            _partialResult.value = ""
+            _finalResult.value = ""
+        }
     }
 }

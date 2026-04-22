@@ -249,7 +249,6 @@ private fun PhaseChip(phase: EntryPhase) {
     val (color, text) = when (phase) {
         EntryPhase.DRAFT -> MaterialTheme.colorScheme.outline to "Черновик"
         EntryPhase.PHASE_1_COMPLETE -> MaterialTheme.colorScheme.primary to "Фаза 1"
-        EntryPhase.PHASE_2_IN_PROGRESS -> MaterialTheme.colorScheme.tertiary to "Фаза 2..."
         EntryPhase.PHASE_2_COMPLETE -> MaterialTheme.colorScheme.secondary to "Завершено"
     }
     Text(
@@ -266,6 +265,5 @@ private fun formatDate(epochMs: Long): String = dateFormat.format(Date(epochMs))
 private fun EntryPhase.displayName(): String = when (this) {
     EntryPhase.DRAFT -> "Черновик"
     EntryPhase.PHASE_1_COMPLETE -> "Фаза 1"
-    EntryPhase.PHASE_2_IN_PROGRESS -> "Фаза 2..."
     EntryPhase.PHASE_2_COMPLETE -> "Завершено"
 }

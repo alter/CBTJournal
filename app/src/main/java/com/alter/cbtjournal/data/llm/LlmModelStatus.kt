@@ -9,6 +9,6 @@ sealed class LlmModelStatus {
         val speedBytesPerSec: Long
     ) : LlmModelStatus()
     data object Initializing : LlmModelStatus()
-    data object Ready : LlmModelStatus()
+    data class Ready(val loadTimeSec: Double = 0.0) : LlmModelStatus()
     data class Error(val message: String) : LlmModelStatus()
 }

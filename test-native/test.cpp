@@ -46,9 +46,9 @@ static void test_load_and_generate(const char* model_path) {
     printf("=== Step 3: Tokenize prompt (mirrors requestCompletion JNI) ===\n");
 
     std::string prompt =
-        "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n"
+        "<|im_start|>system\nYou are a helpful assistant. Answer in JSON.<|im_end|>\n"
         "<|im_start|>user\nСкажи одно слово.<|im_end|>\n"
-        "<|im_start|>assistant\n";
+        "<|im_start|>assistant\n<think>\n</think>\n";
 
     std::vector<llama_token> tokens = common_tokenize(ctx, prompt, true, true);
     printf("  prompt tokenized: %zu tokens\n", tokens.size());
@@ -86,7 +86,7 @@ static void test_load_and_generate(const char* model_path) {
 
     printf("=== Step 6: Generate tokens (mirrors receiveCompletion loop) ===\n");
 
-    int n_predict = 50;
+    int n_predict = 500;
     std::vector<std::string> stop_strings = {"<|im_end|>"};
     std::string accumulated;
     int n_generated = 0;

@@ -82,17 +82,33 @@ class EntryDetailViewModel @Inject constructor(
         if (rawText.isBlank()) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isAnalyzing = true) }
+            _state.update { it.copy(isAnalyzing = true, analyzeError = null, analyzeDebugDump = null) }
             try {
                 val llmResponse = structureText(rawText)
                 val parseResult = llmResponseParser.parse(rawText, llmResponse, entry)
-                updateEntry(parseResult.entry)
-                val refreshed = getEntryById(entry.id)
-                _state.update { it.copy(entry = refreshed, isAnalyzing = false) }
-            } catch (_: Exception) {
-                _state.update { it.copy(isAnalyzing = false) }
+                if (parseResult.error == null) {
+                    updateEntry(parseResult.entry)
+                    val refreshed = getEntryById(entry.id)
+                    _state.update { it.copy(entry = refreshed, isAnalyzing = false) }
+                } else {
+                    _state.update { it.copy(
+                        isAnalyzing = false,
+                        analyzeError = parseResult.error,
+                        analyzeDebugDump = parseResult.debugDump
+                    )}
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(
+                    isAnalyzing = false,
+                    analyzeError = "Ошибка: ${e.message}",
+                    analyzeDebugDump = "=== EXCEPTION ===\n${e.javaClass.name}: ${e.message}\n\n=== STACK TRACE ===\n${e.stackTraceToString()}"
+                )}
             }
         }
+    }
+
+    fun onAnalyzeErrorDismissed() {
+        _state.update { it.copy(analyzeError = null, analyzeDebugDump = null) }
     }
 
     private fun loadEntry(id: Long) {

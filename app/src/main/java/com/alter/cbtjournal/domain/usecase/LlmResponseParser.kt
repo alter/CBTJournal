@@ -13,15 +13,130 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 
-data class ParseResult(val entry: JournalEntry, val error: String? = null)
+data class ParseResult(
+    val entry: JournalEntry,
+    val error: String? = null,
+    val debugDump: String? = null
+)
 
 class LlmResponseParser @Inject constructor() {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(rawText: String, llmJson: String, existingEntry: JournalEntry? = null): ParseResult {
+    private fun extractJson(raw: String): String {
+        var s = raw.trim()
+        s = s.removePrefix("```json").removePrefix("```").trim()
+        s = s.removeSuffix("```").trim()
+        s = s.trimStart('`').trimEnd('`').trim()
+        val firstBrace = s.indexOf('{')
+        if (firstBrace < 0) return s
+        s = s.substring(firstBrace)
+
+        if (looksDoubleEscaped(s)) {
+            s = s
+                .replace("\\\"", "\"")
+                .replace("\\n", "\n")
+                .replace("\\t", "\t")
+                .replace("\\r", "\r")
+        }
+
+        val balanced = extractFirstBalancedObject(s)
+        if (balanced != null) return balanced
+
+        val truncated = truncateAtLastValidPoint(s)
+        return repairJson(truncated)
+    }
+
+    private fun looksDoubleEscaped(s: String): Boolean {
+        val head = s.take(80)
+        return head.contains("\\\"") || head.contains("\\n") && !head.contains("\n")
+    }
+
+    private fun truncateAtLastValidPoint(input: String): String {
+        var inString = false
+        var escape = false
+        var lastSafe = -1
+        var depth = 0
+        for (i in input.indices) {
+            val c = input[i]
+            if (escape) { escape = false; continue }
+            if (c == '\\') { escape = true; continue }
+            if (c == '"') { inString = !inString; if (!inString) lastSafe = i; continue }
+            if (inString) continue
+            when (c) {
+                '{', '[' -> depth++
+                '}', ']' -> { depth--; lastSafe = i }
+                ',' -> lastSafe = i - 1
+            }
+        }
+        if (lastSafe < 0) return input
+        return input.substring(0, lastSafe + 1)
+    }
+
+    private fun extractFirstBalancedObject(input: String): String? {
+        var inString = false
+        var escape = false
+        var depth = 0
+        for (i in input.indices) {
+            val c = input[i]
+            if (escape) { escape = false; continue }
+            if (c == '\\') { escape = true; continue }
+            if (c == '"') { inString = !inString; continue }
+            if (inString) continue
+            when (c) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return input.substring(0, i + 1)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun repairJson(input: String): String {
+        val sb = StringBuilder()
+        var inString = false
+        var escape = false
+        var braceDepth = 0
+        var bracketDepth = 0
+        for (c in input) {
+            sb.append(c)
+            if (escape) { escape = false; continue }
+            if (c == '\\') { escape = true; continue }
+            if (c == '"') { inString = !inString; continue }
+            if (inString) continue
+            when (c) {
+                '{' -> braceDepth++
+                '}' -> braceDepth--
+                '[' -> bracketDepth++
+                ']' -> bracketDepth--
+            }
+        }
+        if (inString) sb.append('"')
+        var s = sb.toString().trimEnd().trimEnd(',')
+        repeat(bracketDepth) { s += "]" }
+        repeat(braceDepth) { s += "}" }
+        return s
+    }
+
+    private fun tryParseJsonObject(cleaned: String): kotlinx.serialization.json.JsonObject {
         return try {
-            val obj = json.parseToJsonElement(llmJson).jsonObject
+            json.parseToJsonElement(cleaned).jsonObject
+        } catch (e: Exception) {
+            val unescaped = cleaned
+                .replace("\\\"", "\"")
+                .replace("\\n", "\n")
+                .replace("\\t", "\t")
+                .replace("\\\\", "\\")
+            json.parseToJsonElement(repairJson(unescaped)).jsonObject
+        }
+    }
+
+    fun parse(rawText: String, llmJson: String, existingEntry: JournalEntry? = null): ParseResult {
+        val cleaned = extractJson(llmJson)
+        return try {
+            val obj = tryParseJsonObject(cleaned)
             val emotions = runCatching {
                 obj["emotions"]?.jsonArray?.mapNotNull { e ->
                     val eo = e.jsonObject
@@ -86,7 +201,7 @@ class LlmResponseParser @Inject constructor() {
                     outcomeEmotions = outcomeEmotions
                 )
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             val base = existingEntry ?: JournalEntry(
                 situationDate = System.currentTimeMillis(),
                 createdAt = 0, updatedAt = 0,
@@ -94,9 +209,26 @@ class LlmResponseParser @Inject constructor() {
                 rawDictation = rawText,
                 phase = EntryPhase.DRAFT
             )
+            val dump = buildString {
+                appendLine("=== ERROR ===")
+                appendLine(e.javaClass.simpleName + ": " + (e.message ?: "no message"))
+                appendLine()
+                appendLine("=== RAW USER TEXT (${rawText.length} chars) ===")
+                appendLine(rawText)
+                appendLine()
+                appendLine("=== RAW LLM RESPONSE (${llmJson.length} chars) ===")
+                appendLine(llmJson)
+                appendLine()
+                appendLine("=== EXTRACTED/CLEANED JSON (${cleaned.length} chars) ===")
+                appendLine(cleaned)
+                appendLine()
+                appendLine("=== STACK TRACE ===")
+                appendLine(e.stackTraceToString())
+            }
             ParseResult(
                 entry = base,
-                error = "Не удалось разобрать ответ модели. Сохранено как черновик."
+                error = "Парсинг JSON не удался: ${e.message}",
+                debugDump = dump
             )
         }
     }

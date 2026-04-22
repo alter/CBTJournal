@@ -18,6 +18,7 @@ import javax.inject.Inject
 
 data class ModelSetupState(
     val llmModelReady: Boolean = false,
+    val llmLoadInfo: String = "",
     val llmDownloadProgress: Float = 0f,
     val llmDownloadedBytes: Long = 0L,
     val llmTotalBytes: Long = 0L,
@@ -73,6 +74,7 @@ class ModelSetupViewModel @Inject constructor(
                         )
                         is LlmModelStatus.Ready -> current.copy(
                             llmModelReady = true,
+                            llmLoadInfo = "Загружена за %.0fs".format(status.loadTimeSec),
                             llmIsDownloading = false,
                             llmIsInitializing = false,
                             llmDownloadProgress = 1f,
